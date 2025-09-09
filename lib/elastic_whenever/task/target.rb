@@ -11,12 +11,13 @@ module ElasticWhenever
       attr_reader :security_groups
       attr_reader :subnets
       attr_reader :rule
+      attr_reader :event_bus_name
 
       class InvalidContainerException < StandardError; end
 
       def self.fetch(option, rule)
         client = option.cloudwatch_events_client
-        targets = client.list_targets_by_rule(rule: rule.name).targets
+        targets = client.list_targets_by_rule(rule: rule.name, event_bus_name: option.event_bus_name).targets
         targets.map do |target|
           input = JSON.parse(target.input, symbolize_names: true)
 
@@ -37,6 +38,7 @@ module ElasticWhenever
           raise InvalidContainerException.new("#{container} is invalid container. valid=#{definition.containers.join(",")}")
         end
 
+        @option = option
         @cluster = cluster
         @definition = definition
         @container = container
@@ -49,11 +51,13 @@ module ElasticWhenever
         @security_groups = option.security_groups
         @subnets = option.subnets
         @client = option.cloudwatch_events_client
+        @event_bus_name = option.event_bus_name
       end
 
       def create
         client.put_targets(
           rule: rule.name,
+          event_bus_name: @event_bus_name,
           targets: [
             {
               id: Digest::SHA1.hexdigest(commands.join("-")),

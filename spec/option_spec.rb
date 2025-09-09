@@ -15,7 +15,8 @@ RSpec.describe ElasticWhenever::Option do
                                                     security_groups: [],
                                                     schedule_file: "config/schedule.rb",
                                                     iam_role: "ecsEventsRole",
-                                                    rule_state: "ENABLED"
+                                                    rule_state: "ENABLED",
+                                                    event_bus_name: nil
                                                   )
     end
 
@@ -34,6 +35,7 @@ RSpec.describe ElasticWhenever::Option do
           --platform-version 1.1.0
           --verbose
           --rule_state DISABLED
+          --event-bus-name custom-bus
         ))
       ).to have_attributes(
         identifier: nil,
@@ -50,7 +52,8 @@ RSpec.describe ElasticWhenever::Option do
         security_groups: ["sg-2c503655", "sg-72f0cb0a"],
         schedule_file: "custom_schedule.rb",
         iam_role: "ecsEventsRole",
-        rule_state: "DISABLED"
+        rule_state: "DISABLED",
+        event_bus_name: "custom-bus"
       )
     end
 

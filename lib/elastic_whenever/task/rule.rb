@@ -12,7 +12,11 @@ module ElasticWhenever
         client = option.cloudwatch_events_client
         prefix = option.identifier
 
-        response = client.list_rules(name_prefix: prefix, next_token: next_token)
+        response = client.list_rules(
+          name_prefix: prefix,
+          next_token: next_token,
+          event_bus_name: option.event_bus_name
+        )
         response.rules.each do |rule|
           rules << self.new(
             option,
@@ -58,14 +62,15 @@ module ElasticWhenever
           schedule_expression: expression,
           description: truncate(description, 512),
           state: option.rule_state,
+          event_bus_name: option.event_bus_name
         )
       end
 
       def delete
-        targets = client.list_targets_by_rule(rule: name).targets
-        client.remove_targets(rule: name, ids: targets.map(&:id)) unless targets.empty?
+        targets = client.list_targets_by_rule(rule: name, event_bus_name: option.event_bus_name).targets
+        client.remove_targets(rule: name, ids: targets.map(&:id), event_bus_name: option.event_bus_name) unless targets.empty?
         Logger.instance.message("Removing Rule: #{name}")
-        client.delete_rule(name: name)
+        client.delete_rule(name: name, event_bus_name: option.event_bus_name)
       end
 
       private

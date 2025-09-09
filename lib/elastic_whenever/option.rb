@@ -23,6 +23,7 @@ module ElasticWhenever
     attr_reader :schedule_file
     attr_reader :iam_role
     attr_reader :rule_state
+    attr_reader :event_bus_name
     attr_reader :aws_config
     attr_reader :ecs_client
     attr_reader :iam_client
@@ -46,6 +47,7 @@ module ElasticWhenever
       @schedule_file = 'config/schedule.rb'
       @iam_role = 'ecsEventsRole'
       @rule_state = 'ENABLED'
+      @event_bus_name = nil
       @profile = nil
       @access_key = nil
       @secret_key = nil
@@ -107,6 +109,9 @@ module ElasticWhenever
         end
         opts.on('--rule-state state', 'The state of the CloudWatch Events Rule. Default: ENABLED') do |state|
           @rule_state = state
+        end
+        opts.on('--event-bus-name name', 'EventBridge event bus name') do |name|
+          @event_bus_name = name
         end
         opts.on('--profile profile_name', 'AWS shared profile name') do |profile|
           @profile = profile
@@ -172,6 +177,7 @@ module ElasticWhenever
           subnets,
           iam_role,
           rule_state,
+          event_bus_name,
         ].join
       )
     end

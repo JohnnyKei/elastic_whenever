@@ -52,7 +52,7 @@ RSpec.describe ElasticWhenever::Task::Target do
     end
 
     it "fetch targets" do
-      expect(client).to receive(:list_targets_by_rule).with(rule: "test_rule").and_return(double(targets: targets))
+      expect(client).to receive(:list_targets_by_rule).with(rule: "test_rule", event_bus_name: nil).and_return(double(targets: targets))
       whenever_targets = ElasticWhenever::Task::Target.fetch(option, rule)
       expect(whenever_targets.count).to eq 1
       expect(whenever_targets.first).to have_attributes(
@@ -62,12 +62,29 @@ RSpec.describe ElasticWhenever::Task::Target do
                                           commands: ["bundle", "exec", "rake", "spec"],
                                         )
     end
+
+    context "with custom event bus name" do
+      let(:option) { ElasticWhenever::Option.new(%w(-i test --event-bus-name custom-bus)) }
+
+      it "fetch targets with custom event bus" do
+        expect(client).to receive(:list_targets_by_rule).with(rule: "test_rule", event_bus_name: "custom-bus").and_return(double(targets: targets))
+        whenever_targets = ElasticWhenever::Task::Target.fetch(option, rule)
+        expect(whenever_targets.count).to eq 1
+        expect(whenever_targets.first).to have_attributes(
+                                            cluster: cluster,
+                                            definition: definition,
+                                            container: "testContainer",
+                                            commands: ["bundle", "exec", "rake", "spec"],
+                                          )
+      end
+    end
   end
 
   describe "#create" do
     it "creates target" do
       expect(client).to receive(:put_targets).with(
         rule: "test_rule",
+        event_bus_name: nil,
         targets: [
           {
             id: "26d98175755bb458e8ba55a1f5cfb2dc0e10dd81",
@@ -116,6 +133,7 @@ RSpec.describe ElasticWhenever::Task::Target do
       it "creates target" do
         expect(client).to receive(:put_targets).with(
           rule: "test_rule",
+          event_bus_name: nil,
           targets: [
             {
               id: "26d98175755bb458e8ba55a1f5cfb2dc0e10dd81",
@@ -141,6 +159,47 @@ RSpec.describe ElasticWhenever::Task::Target do
                   }
                 },
                 platform_version: "LATEST",
+              }
+            }
+          ]
+        )
+
+        ElasticWhenever::Task::Target.new(
+          option,
+          cluster: cluster,
+          definition: definition,
+          container: "testContainer",
+          commands: ["bundle", "exec", "rake", "spec"],
+          rule: rule,
+          role: role,
+        ).create
+      end
+    end
+
+    context "with custom event bus name" do
+      let(:option) { ElasticWhenever::Option.new(%w(-i test --event-bus-name custom-bus)) }
+
+      it "creates target with custom event bus" do
+        expect(client).to receive(:put_targets).with(
+          rule: "test_rule",
+          event_bus_name: "custom-bus",
+          targets: [
+            {
+              id: "26d98175755bb458e8ba55a1f5cfb2dc0e10dd81",
+              arn: "arn:aws:ecs:us-east-1:123456789:cluster/test",
+              input: {
+                containerOverrides: [
+                  {
+                    name: "testContainer",
+                    command: ["bundle", "exec", "rake", "spec"]
+                  }
+                ]
+              }.to_json,
+              role_arn: "arn:aws:ecs:us-east-1:123456789:role/testRole",
+              ecs_parameters: {
+                launch_type: "EC2",
+                task_definition_arn: "arn:aws:ecs:us-east-1:123456789:task-definition/wordpress:2",
+                task_count: 1,
               }
             }
           ]

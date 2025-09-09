@@ -33,9 +33,9 @@ RSpec.describe ElasticWhenever::Task::Rule do
       )
     end
     before do
-      allow(client).to receive(:list_rules).with(name_prefix: "test", next_token: nil).and_return(rule_call_1)
-      allow(client).to receive(:list_rules).with(name_prefix: "test", next_token: "1").and_return(rule_call_2)
-      allow(client).to receive(:list_rules).with(name_prefix: "test", next_token: "2").and_return(rule_call_3)
+      allow(client).to receive(:list_rules).with(name_prefix: "test", next_token: nil, event_bus_name: nil).and_return(rule_call_1)
+      allow(client).to receive(:list_rules).with(name_prefix: "test", next_token: "1", event_bus_name: nil).and_return(rule_call_2)
+      allow(client).to receive(:list_rules).with(name_prefix: "test", next_token: "2", event_bus_name: nil).and_return(rule_call_3)
     end
 
     it "fetches rule" do
@@ -43,6 +43,24 @@ RSpec.describe ElasticWhenever::Task::Rule do
       expect(rules.count).to eq 5
       rules.each_with_index do |rule, i|
         expect(rules[i]).to have_attributes(name: "example#{i}", expression: "cron(#{i} 0 * * ? *)", description: "test#{i}")
+      end
+    end
+
+    context "with custom event bus name" do
+      let(:option) { ElasticWhenever::Option.new(%w(-i test --event-bus-name custom-bus)) }
+
+      before do
+        allow(client).to receive(:list_rules).with(name_prefix: "test", next_token: nil, event_bus_name: "custom-bus").and_return(rule_call_1)
+        allow(client).to receive(:list_rules).with(name_prefix: "test", next_token: "1", event_bus_name: "custom-bus").and_return(rule_call_2)
+        allow(client).to receive(:list_rules).with(name_prefix: "test", next_token: "2", event_bus_name: "custom-bus").and_return(rule_call_3)
+      end
+
+      it "fetches rule with custom event bus" do
+        rules = ElasticWhenever::Task::Rule.fetch(option)
+        expect(rules.count).to eq 5
+        rules.each_with_index do |rule, i|
+          expect(rules[i]).to have_attributes(name: "example#{i}", expression: "cron(#{i} 0 * * ? *)", description: "test#{i}")
+        end
       end
     end
   end
@@ -62,12 +80,12 @@ RSpec.describe ElasticWhenever::Task::Rule do
 
   describe "#create" do
     it "creates new rule" do
-      expect(client).to receive(:put_rule).with(name: "example", schedule_expression: "cron(0 0 * * ? *)", description: "test", state: "ENABLED")
+      expect(client).to receive(:put_rule).with(name: "example", schedule_expression: "cron(0 0 * * ? *)", description: "test", state: "ENABLED", event_bus_name: nil)
       ElasticWhenever::Task::Rule.new(option, name: "example", expression: "cron(0 0 * * ? *)", description: "test").create
     end
 
     it "truncates the description at 512 characters" do
-      expect(client).to receive(:put_rule).with(name: "example", schedule_expression: "cron(0 0 * * ? *)", description: "a" * 512, state: "ENABLED")
+      expect(client).to receive(:put_rule).with(name: "example", schedule_expression: "cron(0 0 * * ? *)", description: "a" * 512, state: "ENABLED", event_bus_name: nil)
       ElasticWhenever::Task::Rule.new(option, name: "example", expression: "cron(0 0 * * ? *)", description: "a" * 600).create
     end
 
@@ -75,7 +93,16 @@ RSpec.describe ElasticWhenever::Task::Rule do
       let(:option) { ElasticWhenever::Option.new(%w(-i test --rule-state DISABLED)) }
 
       it "uses the rule state when creating the rule" do
-        expect(client).to receive(:put_rule).with(name: "example", schedule_expression: "cron(0 0 * * ? *)", description: "test", state: "DISABLED")
+        expect(client).to receive(:put_rule).with(name: "example", schedule_expression: "cron(0 0 * * ? *)", description: "test", state: "DISABLED", event_bus_name: nil)
+        ElasticWhenever::Task::Rule.new(option, name: "example", expression: "cron(0 0 * * ? *)", description: "test").create
+      end
+    end
+
+    context "with custom event bus name" do
+      let(:option) { ElasticWhenever::Option.new(%w(-i test --event-bus-name custom-bus)) }
+
+      it "creates new rule with custom event bus" do
+        expect(client).to receive(:put_rule).with(name: "example", schedule_expression: "cron(0 0 * * ? *)", description: "test", state: "ENABLED", event_bus_name: "custom-bus")
         ElasticWhenever::Task::Rule.new(option, name: "example", expression: "cron(0 0 * * ? *)", description: "test").create
       end
     end
@@ -84,13 +111,27 @@ RSpec.describe ElasticWhenever::Task::Rule do
   describe "#delete" do
     let(:targets) { [double(id: "example_id")] }
     before do
-      allow(client).to receive(:list_targets_by_rule).with(rule: "example").and_return(double(targets: targets))
+      allow(client).to receive(:list_targets_by_rule).with(rule: "example", event_bus_name: nil).and_return(double(targets: targets))
     end
 
     it "remove rule and targets" do
-      expect(client).to receive(:remove_targets).with(rule: "example", ids: ["example_id"])
-      expect(client).to receive(:delete_rule).with(name: "example")
+      expect(client).to receive(:remove_targets).with(rule: "example", ids: ["example_id"], event_bus_name: nil)
+      expect(client).to receive(:delete_rule).with(name: "example", event_bus_name: nil)
       ElasticWhenever::Task::Rule.new(option, name: "example", expression: "cron(0 0 * * ? *)", description: "test").delete
+    end
+
+    context "with custom event bus name" do
+      let(:option) { ElasticWhenever::Option.new(%w(-i test --event-bus-name custom-bus)) }
+
+      before do
+        allow(client).to receive(:list_targets_by_rule).with(rule: "example", event_bus_name: "custom-bus").and_return(double(targets: targets))
+      end
+
+      it "remove rule and targets with custom event bus" do
+        expect(client).to receive(:remove_targets).with(rule: "example", ids: ["example_id"], event_bus_name: "custom-bus")
+        expect(client).to receive(:delete_rule).with(name: "example", event_bus_name: "custom-bus")
+        ElasticWhenever::Task::Rule.new(option, name: "example", expression: "cron(0 0 * * ? *)", description: "test").delete
+      end
     end
   end
 end
